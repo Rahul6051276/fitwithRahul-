@@ -200,11 +200,21 @@ class FiveMealPlan {
       };
 
   factory FiveMealPlan.fromMap(Map<String, dynamic> map) => FiveMealPlan(
-        meal1: (map['meal1'] as List? ?? []).map((e) => MealEntry.fromMap(e)).toList(),
-        meal2: (map['meal2'] as List? ?? []).map((e) => MealEntry.fromMap(e)).toList(),
-        meal3: (map['meal3'] as List? ?? []).map((e) => MealEntry.fromMap(e)).toList(),
-        meal4: (map['meal4'] as List? ?? []).map((e) => MealEntry.fromMap(e)).toList(),
-        meal5: (map['meal5'] as List? ?? []).map((e) => MealEntry.fromMap(e)).toList(),
+        meal1: (map['meal1'] as List? ?? [])
+            .map((e) => MealEntry.fromMap(e))
+            .toList(),
+        meal2: (map['meal2'] as List? ?? [])
+            .map((e) => MealEntry.fromMap(e))
+            .toList(),
+        meal3: (map['meal3'] as List? ?? [])
+            .map((e) => MealEntry.fromMap(e))
+            .toList(),
+        meal4: (map['meal4'] as List? ?? [])
+            .map((e) => MealEntry.fromMap(e))
+            .toList(),
+        meal5: (map['meal5'] as List? ?? [])
+            .map((e) => MealEntry.fromMap(e))
+            .toList(),
       );
 }
 
@@ -274,6 +284,8 @@ class ClientProfile {
   String notes;
   FiveMealPlan dietPlan;
   Map<String, List<WorkoutExercise>> weeklyWorkout;
+  List<String>? customMealTitles;
+  List<List<MealEntry>>? extraMealEntries;
 
   ClientProfile({
     required this.name,
@@ -281,7 +293,7 @@ class ClientProfile {
     this.gender = 'Male',
     this.weightKg = 70.0,
     this.heightCm = 170.0,
-    this.activityMultiplier = 1.4,
+    this.activityMultiplier = 1.375,
     this.condition = MedicalCondition.none,
     this.goal = 'Fat Loss',
     this.targetCalories = 2000.0,
@@ -289,6 +301,8 @@ class ClientProfile {
     this.notes = 'Creatine 3-5g daily. Progressive Overload prioritize karein.',
     FiveMealPlan? dietPlan,
     Map<String, List<WorkoutExercise>>? weeklyWorkout,
+    this.customMealTitles,
+    this.extraMealEntries,
   })  : dietPlan = dietPlan ?? FiveMealPlan(),
         weeklyWorkout = weeklyWorkout ??
             {
@@ -353,6 +367,10 @@ class ClientProfile {
         'weeklyWorkout': weeklyWorkout.map(
           (k, v) => MapEntry(k, v.map((e) => e.toMap()).toList()),
         ),
+        'customMealTitles': customMealTitles,
+        'extraMealEntries': extraMealEntries
+            ?.map((meal) => meal.map((e) => e.toMap()).toList())
+            .toList(),
       };
 
   factory ClientProfile.fromMap(Map<String, dynamic> map) {
@@ -364,13 +382,30 @@ class ClientProfile {
           .toList();
     });
 
+    List<String>? parsedTitles;
+    if (map['customMealTitles'] is List) {
+      parsedTitles =
+          (map['customMealTitles'] as List).map((e) => e.toString()).toList();
+    }
+
+    List<List<MealEntry>>? parsedExtraMeals;
+    if (map['extraMealEntries'] is List) {
+      parsedExtraMeals = (map['extraMealEntries'] as List).map((mealList) {
+        if (mealList is! List) return <MealEntry>[];
+        return mealList
+            .map((e) => MealEntry.fromMap(Map<String, dynamic>.from(e)))
+            .toList();
+      }).toList();
+    }
+
     return ClientProfile(
       name: map['name'] ?? '',
       age: (map['age'] as num?)?.toInt() ?? 25,
       gender: map['gender'] ?? 'Male',
       weightKg: (map['weightKg'] as num?)?.toDouble() ?? 70.0,
       heightCm: (map['heightCm'] as num?)?.toDouble() ?? 170.0,
-      activityMultiplier: (map['activityMultiplier'] as num?)?.toDouble() ?? 1.4,
+      activityMultiplier:
+          (map['activityMultiplier'] as num?)?.toDouble() ?? 1.375,
       condition: MedicalCondition.values.firstWhere(
         (c) => c.name == map['condition'],
         orElse: () => MedicalCondition.none,
@@ -381,6 +416,8 @@ class ClientProfile {
       notes: map['notes'] ?? '',
       dietPlan: FiveMealPlan.fromMap(map['dietPlan'] ?? {}),
       weeklyWorkout: workoutMap,
+      customMealTitles: parsedTitles,
+      extraMealEntries: parsedExtraMeals,
     );
   }
 
