@@ -72,7 +72,6 @@ class PdfService {
         margin: const pw.EdgeInsets.all(20),
         build: (pw.Context context) {
           return [
-            // PREMIUM BRAND BANNER
             pw.Container(
               padding: const pw.EdgeInsets.all(14),
               decoration: pw.BoxDecoration(
@@ -163,7 +162,7 @@ class PdfService {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Column(
@@ -282,7 +281,6 @@ class PdfService {
             ),
             pw.SizedBox(height: 12),
 
-            // MEAL CARDS (CLEAN ROWS, NO BADGES)
             ...List.generate(allMealLists.length, (index) {
               final title = (mealTitles != null &&
                       index < mealTitles.length &&
@@ -294,7 +292,6 @@ class PdfService {
 
             pw.SizedBox(height: 6),
 
-            // COACH GUIDELINES & HYDRATION
             pw.Container(
               width: double.infinity,
               padding: const pw.EdgeInsets.all(12),
