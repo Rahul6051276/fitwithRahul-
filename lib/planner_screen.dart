@@ -29,6 +29,15 @@ class _PlannerScreenState extends State<PlannerScreen>
   String _activeSplit = '2-Day';
 
   final FiveMealPlan _dietPlan = FiveMealPlan();
+  final List<String> _mealLabels = [
+    'Meal 1',
+    'Meal 2',
+    'Meal 3',
+    'Meal 4',
+    'Meal 5',
+  ];
+  final List<List<MealEntry>> _extraMeals = [];
+
   final Map<String, List<WorkoutExercise>> _weeklyWorkout = {
     'Mon': [],
     'Tue': [],
@@ -215,21 +224,113 @@ class _PlannerScreenState extends State<PlannerScreen>
     super.dispose();
   }
 
+  List<List<MealEntry>> get _allMealLists {
+    return [
+      _dietPlan.meal1,
+      _dietPlan.meal2,
+      _dietPlan.meal3,
+      _dietPlan.meal4,
+      _dietPlan.meal5,
+      ..._extraMeals,
+    ];
+  }
+
   List<MealEntry> get _currentMealList {
-    switch (_selectedMealIndex) {
-      case 0:
-        return _dietPlan.meal1;
-      case 1:
-        return _dietPlan.meal2;
-      case 2:
-        return _dietPlan.meal3;
-      case 3:
-        return _dietPlan.meal4;
-      case 4:
-        return _dietPlan.meal5;
-      default:
-        return _dietPlan.meal1;
+    final lists = _allMealLists;
+    if (_selectedMealIndex < 0 || _selectedMealIndex >= lists.length) {
+      return _dietPlan.meal1;
     }
+    return lists[_selectedMealIndex];
+  }
+
+  double get _totalPlanCalories {
+    return _allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, item) => mSum + item.calories),
+    );
+  }
+
+  double get _totalPlanProtein {
+    return _allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, item) => mSum + item.protein),
+    );
+  }
+
+  double get _totalPlanCarbs {
+    return _allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, item) => mSum + item.carbs),
+    );
+  }
+
+  double get _totalPlanFats {
+    return _allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, item) => mSum + item.fats),
+    );
+  }
+
+  void _addNewMealSlot() {
+    setState(() {
+      final nextNumber = _mealLabels.length + 1;
+      _mealLabels.add('Meal $nextNumber');
+      _extraMeals.add([]);
+      _selectedMealIndex = _mealLabels.length - 1;
+    });
+  }
+
+  void _renameCurrentMealDialog() {
+    final ctrl = TextEditingController(text: _mealLabels[_selectedMealIndex]);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Meal Title Set Karein',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'e.g. Meal 2, Pre-Workout, Snack, Dinner...',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style:
+                ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
+            onPressed: () {
+              final text = ctrl.text.trim();
+              if (text.isNotEmpty) {
+                setState(() {
+                  _mealLabels[_selectedMealIndex] = text;
+                });
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save Title',
+                style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  FiveMealPlan _buildExportDietPlan() {
+    final exportPlan = FiveMealPlan();
+    exportPlan.meal1 = List.from(_dietPlan.meal1);
+    exportPlan.meal2 = List.from(_dietPlan.meal2);
+    exportPlan.meal3 = List.from(_dietPlan.meal3);
+    exportPlan.meal4 = List.from(_dietPlan.meal4);
+    final combinedMeal5 = List<MealEntry>.from(_dietPlan.meal5);
+    for (final extra in _extraMeals) {
+      combinedMeal5.addAll(extra);
+    }
+    exportPlan.meal5 = combinedMeal5;
+    return exportPlan;
   }
 
   double _unitMultiplier(FoodItem food, String selectedUnit) {
@@ -313,7 +414,7 @@ class _PlannerScreenState extends State<PlannerScreen>
     _client.targetCalories = double.tryParse(_targetCalController.text) ?? 2000;
     _client.dailyWater = _waterController.text.trim();
     _client.notes = _notesController.text.trim();
-    _client.dietPlan = _dietPlan;
+    _client.dietPlan = _buildExportDietPlan();
     _client.weeklyWorkout = _weeklyWorkout;
 
     final prefs = await SharedPreferences.getInstance();
@@ -451,6 +552,11 @@ class _PlannerScreenState extends State<PlannerScreen>
       _dietPlan.meal3 = List.from(client.dietPlan.meal3);
       _dietPlan.meal4 = List.from(client.dietPlan.meal4);
       _dietPlan.meal5 = List.from(client.dietPlan.meal5);
+      _extraMeals.clear();
+      _mealLabels
+        ..clear()
+        ..addAll(['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4', 'Meal 5']);
+      _selectedMealIndex = 0;
 
       client.weeklyWorkout.forEach((k, v) {
         _weeklyWorkout[k] = List.from(v);
@@ -1201,7 +1307,7 @@ class _PlannerScreenState extends State<PlannerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final double planCal = _dietPlan.totalCalories;
+    final double planCal = _totalPlanCalories;
     final double targetCal = double.tryParse(_targetCalController.text) ?? 2000;
 
     return Scaffold(
@@ -1276,7 +1382,7 @@ class _PlannerScreenState extends State<PlannerScreen>
                     targetCalories: _targetCalController.text.trim(),
                     dailyWater: _waterController.text.trim(),
                     coachNotes: _notesController.text.trim(),
-                    plan: _dietPlan,
+                    plan: _buildExportDietPlan(),
                   );
                 },
               ),
@@ -1313,14 +1419,9 @@ class _PlannerScreenState extends State<PlannerScreen>
   }
 
   Widget _buildDietTab(double planCal, double targetCal) {
-    final mealLists = [
-      _dietPlan.meal1,
-      _dietPlan.meal2,
-      _dietPlan.meal3,
-      _dietPlan.meal4,
-      _dietPlan.meal5,
-    ];
+    final mealLists = _allMealLists;
     final double remainingCal = targetCal - planCal;
+    final String activeMealTitle = _mealLabels[_selectedMealIndex];
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -1416,11 +1517,10 @@ class _PlannerScreenState extends State<PlannerScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _macroPill('Protein',
-                      '${_dietPlan.totalProtein.toStringAsFixed(0)}g'),
                   _macroPill(
-                      'Carbs', '${_dietPlan.totalCarbs.toStringAsFixed(0)}g'),
-                  _macroPill('Fats', '${_dietPlan.totalFats.toStringAsFixed(0)}g'),
+                      'Protein', '${_totalPlanProtein.toStringAsFixed(0)}g'),
+                  _macroPill('Carbs', '${_totalPlanCarbs.toStringAsFixed(0)}g'),
+                  _macroPill('Fats', '${_totalPlanFats.toStringAsFixed(0)}g'),
                 ],
               ),
             ],
@@ -1428,37 +1528,54 @@ class _PlannerScreenState extends State<PlannerScreen>
         ),
         const SizedBox(height: 10),
 
-        // MEAL CHIPS
+        // DYNAMIC MEAL CHIPS + ADD MEAL BUTTON
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: List.generate(5, (index) {
-              final count = mealLists[index].length;
-              final active = _selectedMealIndex == index;
-              return Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text('Meal ${index + 1} ($count)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: active ? Colors.black : const Color(0xFF334155),
-                      )),
-                  selected: active,
-                  selectedColor: const Color(0xFFF59E0B),
-                  backgroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(
-                      color: active
-                          ? const Color(0xFFF59E0B)
-                          : const Color(0xFFCBD5E1),
+            children: [
+              ...List.generate(_mealLabels.length, (index) {
+                final count = mealLists[index].length;
+                final active = _selectedMealIndex == index;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text('${_mealLabels[index]} ($count)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: active ? Colors.black : const Color(0xFF334155),
+                        )),
+                    selected: active,
+                    selectedColor: const Color(0xFFF59E0B),
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: active
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFFCBD5E1),
+                      ),
                     ),
+                    onSelected: (v) =>
+                        setState(() => _selectedMealIndex = index),
                   ),
-                  onSelected: (v) => setState(() => _selectedMealIndex = index),
+                );
+              }),
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 15, color: Color(0xFF0F172A)),
+                label: const Text('Add Meal',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A))),
+                backgroundColor: const Color(0xFFFEF3C7),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Color(0xFFF59E0B)),
                 ),
-              );
-            }),
+                onPressed: _addNewMealSlot,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),
@@ -1466,11 +1583,23 @@ class _PlannerScreenState extends State<PlannerScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Meal ${_selectedMealIndex + 1} Items',
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14.5,
-                    color: Color(0xFF0F172A))),
+            Row(
+              children: [
+                Text('$activeMealTitle Items',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14.5,
+                        color: Color(0xFF0F172A))),
+                const SizedBox(width: 4),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Rename Meal',
+                  icon: const Icon(Icons.edit_outlined,
+                      size: 16, color: Color(0xFF475569)),
+                  onPressed: _renameCurrentMealDialog,
+                ),
+              ],
+            ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFF59E0B),

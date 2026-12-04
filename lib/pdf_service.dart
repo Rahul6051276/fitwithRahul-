@@ -152,7 +152,7 @@ class PdfService {
                           ),
                           pw.SizedBox(height: 3),
                           pw.Text(
-                            "Goal: $fitnessGoal  •  5-Meal Structured Plan",
+                            "Goal: $fitnessGoal  •  Structured Meal Plan",
                             style: pw.TextStyle(
                               fontSize: 9.5,
                               color: _textMuted,
@@ -234,12 +234,12 @@ class PdfService {
             ),
             pw.SizedBox(height: 14),
 
-            // MEAL SECTIONS
-            _buildMealPdfSection("MEAL 1 (Breakfast)", plan.meal1),
-            _buildMealPdfSection("MEAL 2 (Mid-Morning)", plan.meal2),
-            _buildMealPdfSection("MEAL 3 (Lunch)", plan.meal3),
-            _buildMealPdfSection("MEAL 4 (Evening Snack)", plan.meal4),
-            _buildMealPdfSection("MEAL 5 (Dinner)", plan.meal5),
+            // MEAL SECTIONS WITHOUT FORCED LABELS
+            _buildMealPdfSection("MEAL 1", plan.meal1),
+            _buildMealPdfSection("MEAL 2", plan.meal2),
+            _buildMealPdfSection("MEAL 3", plan.meal3),
+            _buildMealPdfSection("MEAL 4", plan.meal4),
+            _buildMealPdfSection("MEAL 5", plan.meal5),
 
             pw.SizedBox(height: 8),
 

@@ -4,64 +4,172 @@ import 'pdf_service.dart';
 
 class ClientOverviewScreen extends StatelessWidget {
   final ClientProfile client;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
 
   const ClientOverviewScreen({
     Key? key,
     required this.client,
-    required this.onEdit,
+    this.onEdit,
   }) : super(key: key);
 
-  String get _conditionDisplay {
-    switch (client.condition) {
-      case MedicalCondition.thyroid:
-        return "Hypothyroidism (-12% Meta)";
-      case MedicalCondition.pcod:
-        return "PCOD / PCOS (-10% Meta)";
-      case MedicalCondition.diabetes:
-        return "Diabetes Type-2 (-8%)";
-      case MedicalCondition.none:
-      default:
-        return "Normal / Healthy";
+  IconData _getFoodIcon(FoodItem food) {
+    if (food.icon != null) return food.icon!;
+
+    final lower = food.name.toLowerCase();
+    if (lower.contains('peanut butter') ||
+        lower.contains('oats') ||
+        lower.contains('muesli')) {
+      return Icons.breakfast_dining;
+    } else if (lower.contains('whey')) {
+      return Icons.fitness_center;
+    } else if (lower.contains('egg')) {
+      return Icons.egg;
+    } else if (lower.contains('rice')) {
+      return Icons.rice_bowl;
+    } else if (lower.contains('roti') || lower.contains('chapati')) {
+      return Icons.circle;
+    } else if (lower.contains('daal') ||
+        lower.contains('chana') ||
+        lower.contains('beans')) {
+      return Icons.soup_kitchen;
+    } else if (lower.contains('apple') ||
+        lower.contains('banana') ||
+        lower.contains('orange') ||
+        lower.contains('pear') ||
+        lower.contains('papaya') ||
+        lower.contains('guava')) {
+      return Icons.eco;
+    } else if (lower.contains('dates') ||
+        lower.contains('raisins') ||
+        lower.contains('almond') ||
+        lower.contains('seed')) {
+      return Icons.spa;
     }
+    return Icons.restaurant;
+  }
+
+  Widget _buildFoodIconBadge(FoodItem food) {
+    final iconData = _getFoodIcon(food);
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withOpacity(0.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        iconData,
+        size: 14,
+        color: const Color(0xFFD97706),
+      ),
+    );
+  }
+
+  String _formatQty(MealEntry entry) {
+    final u = entry.food.unit;
+    if (u == 'pcs' || u == 'tbsp' || u == 'tsp' || u == 'scoop') {
+      return "${entry.quantity.toStringAsFixed(0)} $u";
+    }
+    return "${entry.quantity.toStringAsFixed(0)}g";
+  }
+
+  Widget _buildMealCard(String title, List<MealEntry> items) {
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final mealCal = items.fold(0.0, (sum, e) => sum + e.calories);
+    final mealPro = items.fold(0.0, (sum, e) => sum + e.protein);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF0F172A)),
+                ),
+                Text(
+                  "${mealCal.toStringAsFixed(0)} kcal | P: ${mealPro.toStringAsFixed(0)}g",
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: Color(0xFFD97706)),
+                ),
+              ],
+            ),
+            const Divider(height: 14),
+            ...items.map((entry) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    _buildFoodIconBadge(entry.food),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "${entry.food.name} (${_formatQty(entry)})",
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    Text(
+                      "${entry.calories.toStringAsFixed(0)} kcal (P: ${entry.protein.toStringAsFixed(0)}g)",
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final diet = client.dietPlan;
-    final totalCal = diet.totalCalories;
-    final totalPro = diet.totalProtein;
-    final totalCarb = diet.totalCarbs;
-    final totalFat = diet.totalFats;
+    final plan = client.dietPlan;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: const Color(0xFF0F172A),
+        iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
           "${client.name} - Plan Overview",
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(
+              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
         ),
         actions: [
-          IconButton(
-            tooltip: "Edit Plan",
-            icon: const Icon(Icons.edit, color: Color(0xFFF59E0B)),
-            onPressed: () {
-              Navigator.pop(context);
-              onEdit();
-            },
-          ),
+          if (onEdit != null)
+            IconButton(
+              icon: const Icon(Icons.edit, color: Color(0xFFF59E0B)),
+              onPressed: () {
+                Navigator.pop(context);
+                onEdit!();
+              },
+            ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         children: [
-          // 1. CLIENT METRIC & CLINICAL CARD
+          // CLIENT SUMMARY CARD
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,50 +179,66 @@ class ClientOverviewScreen extends StatelessWidget {
                   children: [
                     Text(
                       client.name.toUpperCase(),
-                      style: const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF59E0B),
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         client.goal.toUpperCase(),
-                        style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 10),
+                        style: const TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 10),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "Age: ${client.age} yrs | Weight: ${client.weightKg} kg | Height: ${client.heightCm} cm",
+                  "Age: ${client.age} yrs | Weight: ${client.weightKg.toStringAsFixed(1)} kg | Height: ${client.heightCm.toStringAsFixed(1)} cm",
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  "Medical / Endocrine Profile: $_conditionDisplay",
-                  style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const Divider(color: Colors.white24, height: 16),
+                if (client.condition != MedicalCondition.none) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    "Medical / Endocrine Profile: ${client.condition.name.toUpperCase()}",
+                    style: const TextStyle(
+                        color: Color(0xFF38BDF8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ],
+                const Divider(color: Colors.white24, height: 18),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text("Target Cal: ${client.targetCalories.toStringAsFixed(0)} kcal",
-                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-                    Text("Actual Plan: ${totalCal.toStringAsFixed(0)} kcal",
-                        style: TextStyle(
-                          color: (totalCal > client.targetCalories + 100)
-                              ? Colors.redAccent
-                              : const Color(0xFF10B981),
-                          fontSize: 13,
+                    Text(
+                      "Target Cal: ${client.targetCalories.toStringAsFixed(0)} kcal",
+                      style: const TextStyle(
+                          color: Colors.white,
                           fontWeight: FontWeight.bold,
-                        )),
+                          fontSize: 13),
+                    ),
+                    Text(
+                      "Actual Plan: ${plan.totalCalories.toStringAsFixed(0)} kcal",
+                      style: const TextStyle(
+                          color: Color(0xFFF59E0B),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
-                  "Daily Macros: P: ${totalPro.toStringAsFixed(0)}g | C: ${totalCarb.toStringAsFixed(0)}g | F: ${totalFat.toStringAsFixed(0)}g",
+                  "Daily Macros: P: ${plan.totalProtein.toStringAsFixed(0)}g | C: ${plan.totalCarbs.toStringAsFixed(0)}g | F: ${plan.totalFats.toStringAsFixed(0)}g",
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -122,48 +246,45 @@ class ClientOverviewScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // 2. MEALS BREAKDOWN (CLEAN READ-ONLY LIST)
-          _buildMealSection("MEAL 1 (Breakfast)", diet.meal1),
-          _buildMealSection("MEAL 2 (Mid-Morning)", diet.meal2),
-          _buildMealSection("MEAL 3 (Lunch)", diet.meal3),
-          _buildMealSection("MEAL 4 (Evening Snack)", diet.meal4),
-          _buildMealSection("MEAL 5 (Dinner)", diet.meal5),
+          // MEAL CARDS WITHOUT FORCED LABELS
+          _buildMealCard("MEAL 1", plan.meal1),
+          _buildMealCard("MEAL 2", plan.meal2),
+          _buildMealCard("MEAL 3", plan.meal3),
+          _buildMealCard("MEAL 4", plan.meal4),
+          _buildMealCard("MEAL 5", plan.meal5),
 
-          // 3. COACH NOTES CARD
-          if (client.notes.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Container(
+          // COACH NOTES & WATER
+          Card(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            child: Padding(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text("Coach Notes & Hydration:",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0F172A))),
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  Text(client.notes.isNotEmpty ? client.notes : "-",
+                      style: const TextStyle(fontSize: 12)),
                   const SizedBox(height: 4),
-                  Text(client.notes, style: const TextStyle(fontSize: 11, color: Colors.black87)),
-                  const SizedBox(height: 2),
-                  Text("Water Target: ${client.dailyWater}",
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0284C7))),
+                  Text(
+                    "Daily Water: ${client.dailyWater}",
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0284C7)),
+                  ),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 80), // Bottom bar spacing
+          ),
         ],
       ),
-
-      // BOTTOM ACTION BUTTONS
-      bottomSheet: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4, offset: const Offset(0, -2))],
-        ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        color: Colors.white,
         child: Row(
           children: [
             Expanded(
@@ -171,28 +292,37 @@ class ClientOverviewScreen extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFF59E0B),
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
-                icon: const Icon(Icons.edit_note, color: Colors.black),
+                icon:
+                    const Icon(Icons.edit_note, color: Colors.black, size: 18),
                 label: const Text("EDIT / ADJUST",
-                    style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 13)),
+                    style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12)),
                 onPressed: () {
                   Navigator.pop(context);
-                  onEdit();
+                  if (onEdit != null) onEdit!();
                 },
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
-                icon: const Icon(Icons.share, color: Colors.white),
+                icon: const Icon(Icons.share, color: Colors.white, size: 18),
                 label: const Text("SHARE PDF",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12)),
                 onPressed: () async {
                   await PdfService.generateAndShareDietPdf(
                     clientName: client.name,
@@ -200,71 +330,13 @@ class ClientOverviewScreen extends StatelessWidget {
                     targetCalories: client.targetCalories.toStringAsFixed(0),
                     dailyWater: client.dailyWater,
                     coachNotes: client.notes,
-                    plan: client.dietPlan,
+                    plan: plan,
                   );
                 },
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildMealSection(String title, List<MealEntry> entries) {
-    if (entries.isEmpty) return const SizedBox.shrink();
-
-    double mealCals = entries.fold(0.0, (prev, e) => prev + e.calories);
-    double mealPro = entries.fold(0.0, (prev, e) => prev + e.protein);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
-              Text(
-                "${mealCals.toStringAsFixed(0)} kcal | P: ${mealPro.toStringAsFixed(0)}g",
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
-              ),
-            ],
-          ),
-          const Divider(height: 12),
-          ...entries.map((entry) {
-            String qtyText = entry.food.unit == 'pcs' || entry.food.unit == 'tbsp' || entry.food.unit == 'scoop'
-                ? "${entry.quantity.toStringAsFixed(0)} ${entry.food.unit}"
-                : "${entry.quantity.toStringAsFixed(0)}g";
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2.5),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF10B981)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      "${entry.food.name} ($qtyText)",
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                  Text(
-                    "${entry.calories.toStringAsFixed(0)} kcal (P: ${entry.protein.toStringAsFixed(0)}g)",
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-        ],
       ),
     );
   }
