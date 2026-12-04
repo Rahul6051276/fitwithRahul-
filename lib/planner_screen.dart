@@ -291,7 +291,7 @@ class _PlannerScreenState extends State<PlannerScreen>
           controller: ctrl,
           autofocus: true,
           decoration: const InputDecoration(
-            hintText: 'e.g. Meal 2, Pre-Workout, Snack, Dinner...',
+            hintText: 'e.g. Meal 2, Pre-Workout, Snack, Meal 6 (Dinner)...',
             border: OutlineInputBorder(),
             isDense: true,
           ),
@@ -319,18 +319,38 @@ class _PlannerScreenState extends State<PlannerScreen>
     );
   }
 
-  FiveMealPlan _buildExportDietPlan() {
-    final exportPlan = FiveMealPlan();
-    exportPlan.meal1 = List.from(_dietPlan.meal1);
-    exportPlan.meal2 = List.from(_dietPlan.meal2);
-    exportPlan.meal3 = List.from(_dietPlan.meal3);
-    exportPlan.meal4 = List.from(_dietPlan.meal4);
-    final combinedMeal5 = List<MealEntry>.from(_dietPlan.meal5);
-    for (final extra in _extraMeals) {
-      combinedMeal5.addAll(extra);
-    }
-    exportPlan.meal5 = combinedMeal5;
-    return exportPlan;
+  FiveMealPlan _buildBaseFiveMealPlan() {
+    final plan = FiveMealPlan();
+    plan.meal1 = List.from(_dietPlan.meal1);
+    plan.meal2 = List.from(_dietPlan.meal2);
+    plan.meal3 = List.from(_dietPlan.meal3);
+    plan.meal4 = List.from(_dietPlan.meal4);
+    plan.meal5 = List.from(_dietPlan.meal5);
+    return plan;
+  }
+
+  ClientProfile _buildUpdatedClientProfile() {
+    final name = _clientNameController.text.trim().isEmpty
+        ? _client.name
+        : _clientNameController.text.trim();
+    return ClientProfile(
+      name: name,
+      age: _client.age,
+      gender: _client.gender,
+      weightKg: _client.weightKg,
+      heightCm: _client.heightCm,
+      activityMultiplier: _client.activityMultiplier,
+      condition: _client.condition,
+      goal: _client.goal,
+      dailyWater: _waterController.text.trim(),
+      notes: _notesController.text.trim(),
+      targetCalories: double.tryParse(_targetCalController.text) ?? 2000,
+      dietPlan: _buildBaseFiveMealPlan(),
+      weeklyWorkout: _weeklyWorkout,
+      customMealTitles: List.from(_mealLabels),
+      extraMealEntries:
+          _extraMeals.map((m) => List<MealEntry>.from(m)).toList(),
+    );
   }
 
   double _unitMultiplier(FoodItem food, String selectedUnit) {
@@ -410,12 +430,8 @@ class _PlannerScreenState extends State<PlannerScreen>
       return;
     }
 
-    _client.name = name;
-    _client.targetCalories = double.tryParse(_targetCalController.text) ?? 2000;
-    _client.dailyWater = _waterController.text.trim();
-    _client.notes = _notesController.text.trim();
-    _client.dietPlan = _buildExportDietPlan();
-    _client.weeklyWorkout = _weeklyWorkout;
+    final updated = _buildUpdatedClientProfile();
+    _client = updated;
 
     final prefs = await SharedPreferences.getInstance();
     List<String> savedList = prefs.getStringList('saved_clients_list') ?? [];
@@ -428,7 +444,7 @@ class _PlannerScreenState extends State<PlannerScreen>
       }
     });
 
-    savedList.insert(0, _client.toJson());
+    savedList.insert(0, updated.toJson());
     await prefs.setStringList('saved_clients_list', savedList);
 
     if (!mounted) return;
@@ -436,6 +452,19 @@ class _PlannerScreenState extends State<PlannerScreen>
       SnackBar(
         backgroundColor: const Color(0xFF10B981),
         content: Text("Client '$name' ka profile successfully save ho gaya!"),
+      ),
+    );
+  }
+
+  void _openPlanOverviewPage() {
+    final updated = _buildUpdatedClientProfile();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClientOverviewScreen(
+          client: updated,
+          onEdit: () => _loadClientIntoBuilder(updated),
+        ),
       ),
     );
   }
@@ -552,10 +581,19 @@ class _PlannerScreenState extends State<PlannerScreen>
       _dietPlan.meal3 = List.from(client.dietPlan.meal3);
       _dietPlan.meal4 = List.from(client.dietPlan.meal4);
       _dietPlan.meal5 = List.from(client.dietPlan.meal5);
+
       _extraMeals.clear();
+      if (client.extraMealEntries != null) {
+        for (final m in client.extraMealEntries!) {
+          _extraMeals.add(List<MealEntry>.from(m));
+        }
+      }
+
+      final totalMealsCount = 5 + _extraMeals.length;
       _mealLabels
         ..clear()
-        ..addAll(['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4', 'Meal 5']);
+        ..addAll(client.customMealTitles ??
+            List.generate(totalMealsCount, (i) => 'Meal ${i + 1}'));
       _selectedMealIndex = 0;
 
       client.weeklyWorkout.forEach((k, v) {
@@ -1321,6 +1359,10 @@ class _PlannerScreenState extends State<PlannerScreen>
                 color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
         actions: [
           IconButton(
+              icon: const Icon(Icons.visibility_outlined, color: Color(0xFF38BDF8)),
+              tooltip: 'Plan Overview',
+              onPressed: _openPlanOverviewPage),
+          IconButton(
               icon: const Icon(Icons.folder, color: Color(0xFFF59E0B)),
               onPressed: _openSavedClientsList),
           IconButton(
@@ -1382,7 +1424,9 @@ class _PlannerScreenState extends State<PlannerScreen>
                     targetCalories: _targetCalController.text.trim(),
                     dailyWater: _waterController.text.trim(),
                     coachNotes: _notesController.text.trim(),
-                    plan: _buildExportDietPlan(),
+                    plan: _buildBaseFiveMealPlan(),
+                    extraMeals: _extraMeals,
+                    mealTitles: _mealLabels,
                   );
                 },
               ),
@@ -1426,7 +1470,6 @@ class _PlannerScreenState extends State<PlannerScreen>
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // CLIENT & TARGET CARD
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -1463,8 +1506,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ),
         ),
         const SizedBox(height: 10),
-
-        // PREMIUM MACRO BANNER
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1527,8 +1568,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ),
         ),
         const SizedBox(height: 10),
-
-        // DYNAMIC MEAL CHIPS + ADD MEAL BUTTON
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -1579,7 +1618,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ),
         ),
         const SizedBox(height: 10),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1617,7 +1655,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ],
         ),
         const SizedBox(height: 4),
-
         ..._currentMealList.asMap().entries.map((entry) {
           final int idx = entry.key;
           final MealEntry item = entry.value;
@@ -1761,7 +1798,6 @@ class _PlannerScreenState extends State<PlannerScreen>
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // PREMIUM SPLIT SWITCHER CARD
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1835,8 +1871,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ),
         ),
         const SizedBox(height: 10),
-
-        // DAY CHIPS
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -1870,7 +1904,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ),
         ),
         const SizedBox(height: 10),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1924,7 +1957,6 @@ class _PlannerScreenState extends State<PlannerScreen>
           ],
         ),
         const SizedBox(height: 6),
-
         if (currentDayExercises.isEmpty)
           Container(
             margin: const EdgeInsets.symmetric(vertical: 6),

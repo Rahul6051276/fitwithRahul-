@@ -91,12 +91,14 @@ class ClientOverviewScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Color(0xFF0F172A)),
+                Expanded(
+                  child: Text(
+                    title.toUpperCase(),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A)),
+                  ),
                 ),
                 Text(
                   "${mealCal.toStringAsFixed(0)} kcal | P: ${mealPro.toStringAsFixed(0)}g",
@@ -139,6 +141,34 @@ class ClientOverviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plan = client.dietPlan;
+    final baseMeals = [
+      plan.meal1,
+      plan.meal2,
+      plan.meal3,
+      plan.meal4,
+      plan.meal5,
+    ];
+    final extraMeals = client.extraMealEntries ?? const <List<MealEntry>>[];
+    final allMeals = [...baseMeals, ...extraMeals];
+    final titles = client.customMealTitles ??
+        List.generate(allMeals.length, (i) => 'Meal ${i + 1}');
+
+    final totalCal = allMeals.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.calories),
+    );
+    final totalPro = allMeals.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.protein),
+    );
+    final totalCarbs = allMeals.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.carbs),
+    );
+    final totalFats = allMeals.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.fats),
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -164,7 +194,6 @@ class ClientOverviewScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          // CLIENT SUMMARY CARD
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -228,7 +257,7 @@ class ClientOverviewScreen extends StatelessWidget {
                           fontSize: 13),
                     ),
                     Text(
-                      "Actual Plan: ${plan.totalCalories.toStringAsFixed(0)} kcal",
+                      "Actual Plan: ${totalCal.toStringAsFixed(0)} kcal",
                       style: const TextStyle(
                           color: Color(0xFFF59E0B),
                           fontWeight: FontWeight.bold,
@@ -238,7 +267,7 @@ class ClientOverviewScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "Daily Macros: P: ${plan.totalProtein.toStringAsFixed(0)}g | C: ${plan.totalCarbs.toStringAsFixed(0)}g | F: ${plan.totalFats.toStringAsFixed(0)}g",
+                  "Daily Macros: P: ${totalPro.toStringAsFixed(0)}g | C: ${totalCarbs.toStringAsFixed(0)}g | F: ${totalFats.toStringAsFixed(0)}g",
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -246,14 +275,14 @@ class ClientOverviewScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // MEAL CARDS WITHOUT FORCED LABELS
-          _buildMealCard("MEAL 1", plan.meal1),
-          _buildMealCard("MEAL 2", plan.meal2),
-          _buildMealCard("MEAL 3", plan.meal3),
-          _buildMealCard("MEAL 4", plan.meal4),
-          _buildMealCard("MEAL 5", plan.meal5),
+          // MEAL 1 SE MEAL 6+ TAK HAR MEAL KA ALAG CARD
+          ...List.generate(allMeals.length, (index) {
+            final label = index < titles.length && titles[index].trim().isNotEmpty
+                ? titles[index].trim()
+                : 'Meal ${index + 1}';
+            return _buildMealCard(label, allMeals[index]);
+          }),
 
-          // COACH NOTES & WATER
           Card(
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -331,6 +360,8 @@ class ClientOverviewScreen extends StatelessWidget {
                     dailyWater: client.dailyWater,
                     coachNotes: client.notes,
                     plan: plan,
+                    extraMeals: extraMeals,
+                    mealTitles: titles,
                   );
                 },
               ),

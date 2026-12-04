@@ -16,7 +16,6 @@ class PdfService {
   static final PdfColor _borderLight = PdfColor.fromHex('#E2E8F0');
   static final PdfColor _textMuted = PdfColor.fromHex('#475569');
 
-  // --- 1. GENERATE & SHARE DIET PDF ---
   static Future<void> generateAndShareDietPdf({
     required String clientName,
     required String fitnessGoal,
@@ -24,6 +23,8 @@ class PdfService {
     required String dailyWater,
     required String coachNotes,
     required FiveMealPlan plan,
+    List<List<MealEntry>> extraMeals = const [],
+    List<String>? mealTitles,
   }) async {
     final pdf = pw.Document();
 
@@ -33,8 +34,33 @@ class PdfService {
       logoImage = pw.MemoryImage(logoBytes.buffer.asUint8List());
     } catch (_) {}
 
+    final allMealLists = [
+      plan.meal1,
+      plan.meal2,
+      plan.meal3,
+      plan.meal4,
+      plan.meal5,
+      ...extraMeals,
+    ];
+
+    final double actualNum = allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.calories),
+    );
+    final double totalPro = allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.protein),
+    );
+    final double totalCarbs = allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.carbs),
+    );
+    final double totalFats = allMealLists.fold(
+      0.0,
+      (sum, meal) => sum + meal.fold(0.0, (mSum, e) => mSum + e.fats),
+    );
+
     final double targetNum = double.tryParse(targetCalories) ?? 0;
-    final double actualNum = plan.totalCalories;
     final double diffNum = targetNum - actualNum;
     final String diffText = diffNum >= 0
         ? "${diffNum.toStringAsFixed(0)} kcal Remaining"
@@ -46,7 +72,6 @@ class PdfService {
         margin: const pw.EdgeInsets.all(22),
         build: (pw.Context context) {
           return [
-            // PREMIUM BRAND HEADER WITH LOGO
             pw.Container(
               padding: const pw.EdgeInsets.all(14),
               decoration: pw.BoxDecoration(
@@ -124,8 +149,6 @@ class PdfService {
               ),
             ),
             pw.SizedBox(height: 12),
-
-            // CLIENT SUMMARY & DAILY MACRO STRIP
             pw.Container(
               padding: const pw.EdgeInsets.all(12),
               decoration: pw.BoxDecoration(
@@ -206,21 +229,21 @@ class PdfService {
                           ),
                         ),
                         pw.Text(
-                          "Protein: ${plan.totalProtein.toStringAsFixed(1)}g",
+                          "Protein: ${totalPro.toStringAsFixed(1)}g",
                           style: const pw.TextStyle(
                             color: PdfColors.white,
                             fontSize: 9,
                           ),
                         ),
                         pw.Text(
-                          "Carbs: ${plan.totalCarbs.toStringAsFixed(1)}g",
+                          "Carbs: ${totalCarbs.toStringAsFixed(1)}g",
                           style: const pw.TextStyle(
                             color: PdfColors.white,
                             fontSize: 9,
                           ),
                         ),
                         pw.Text(
-                          "Fats: ${plan.totalFats.toStringAsFixed(1)}g",
+                          "Fats: ${totalFats.toStringAsFixed(1)}g",
                           style: const pw.TextStyle(
                             color: PdfColors.white,
                             fontSize: 9,
@@ -233,17 +256,15 @@ class PdfService {
               ),
             ),
             pw.SizedBox(height: 14),
-
-            // MEAL SECTIONS WITHOUT FORCED LABELS
-            _buildMealPdfSection("MEAL 1", plan.meal1),
-            _buildMealPdfSection("MEAL 2", plan.meal2),
-            _buildMealPdfSection("MEAL 3", plan.meal3),
-            _buildMealPdfSection("MEAL 4", plan.meal4),
-            _buildMealPdfSection("MEAL 5", plan.meal5),
-
+            ...List.generate(allMealLists.length, (index) {
+              final title = (mealTitles != null &&
+                      index < mealTitles.length &&
+                      mealTitles[index].trim().isNotEmpty)
+                  ? mealTitles[index].trim().toUpperCase()
+                  : 'MEAL ${index + 1}';
+              return _buildMealPdfSection(title, allMealLists[index]);
+            }),
             pw.SizedBox(height: 8),
-
-            // COACH GUIDELINES & HYDRATION CARD
             pw.Container(
               width: double.infinity,
               padding: const pw.EdgeInsets.all(12),
@@ -290,7 +311,6 @@ class PdfService {
     await _saveAndShare(pdf, "${clientName.replaceAll(' ', '_')}_DietPlan.pdf");
   }
 
-  // --- 2. GENERATE & SHARE WORKOUT PDF ---
   static Future<void> generateAndShareWorkoutPdf({
     required String clientName,
     required String fitnessGoal,
@@ -310,7 +330,6 @@ class PdfService {
         margin: const pw.EdgeInsets.all(22),
         build: (pw.Context context) {
           return [
-            // PREMIUM WORKOUT HEADER WITH LOGO
             pw.Container(
               padding: const pw.EdgeInsets.all(14),
               decoration: pw.BoxDecoration(
@@ -388,8 +407,6 @@ class PdfService {
               ),
             ),
             pw.SizedBox(height: 14),
-
-            // DAYS WORKOUT TABLES
             ...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) {
               final exercises = weeklyWorkout[day] ?? [];
               if (exercises.isEmpty) return pw.SizedBox.shrink();
@@ -483,7 +500,6 @@ class PdfService {
         pdf, "${clientName.replaceAll(' ', '_')}_WorkoutPlan.pdf");
   }
 
-  // --- VISUAL ICON BADGE FOR PDF FOOD ITEMS ---
   static pw.Widget _buildFoodIconBadge(String foodName) {
     final lower = foodName.toLowerCase();
 
@@ -568,7 +584,6 @@ class PdfService {
     );
   }
 
-  // --- HELPER METHODS ---
   static pw.Widget _buildMealPdfSection(String title, List<MealEntry> entries) {
     if (entries.isEmpty) return pw.SizedBox.shrink();
 
@@ -610,7 +625,6 @@ class PdfService {
             ),
             child: pw.Column(
               children: [
-                // Table Header
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
@@ -694,7 +708,6 @@ class PdfService {
                     ],
                   ),
                 ),
-                // Rows with Food Icon
                 ...entries.asMap().entries.map((mapEntry) {
                   final int rowIdx = mapEntry.key;
                   final MealEntry e = mapEntry.value;
